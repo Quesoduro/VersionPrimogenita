@@ -1,0 +1,1646 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isModerator() {
+      return isSignedIn() &&
+             'email_verified' in request.auth.token &&
+             'email' in request.auth.token &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'jorgemiguelkhayami@gmail.com';
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('trade' in data) || (data.trade is string && data.trade.size() <= 80)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 500)) &&
+             (!('exchangeRate' in data) || (data.exchangeRate is number && data.exchangeRate > 0 && data.exchangeRate <= 1000000)) &&
+             (!('eurExchangeRate' in data) || (data.eurExchangeRate is number && data.eurExchangeRate > 0 && data.eurExchangeRate <= 1000000)) &&
+             (!('manualBcvEnabled' in data) || data.manualBcvEnabled is bool) &&
+             (!('subscribedSectors' in data) || (data.subscribedSectors is list && data.subscribedSectors.size() <= 25)) &&
+             (!('alertTopics' in data) || (data.alertTopics is list && data.alertTopics.size() <= 10)) &&
+             (!('savedEventIds' in data) || (data.savedEventIds is list && data.savedEventIds.size() <= 100)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBusiness(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             data.category in ['FARMACIA', 'COMIDA', 'REPUESTOS', 'SERVICIOS', 'BANCO', 'TURISMO', 'PLAYA', 'TIENDA'] &&
+             data.sector is string && data.sector.size() >= 1 && data.sector.size() <= 60 &&
+             data.address is string && data.address.size() >= 2 && data.address.size() <= 200 &&
+             data.lat is number && data.lat >= 9.95 && data.lat <= 10.90 &&
+             data.lng is number && data.lng >= -64.70 && data.lng <= -61.70 &&
+             data.hoursSummary is string && data.hoursSummary.size() >= 1 && data.hoursSummary.size() <= 100 &&
+             data.weeklyHours is string && data.weeklyHours.size() >= 1 && data.weeklyHours.size() <= 400 &&
+             data.openNow is bool &&
+             data.onDuty is bool &&
+             data.whatsapp is string && data.whatsapp.size() <= 25 &&
+             data.phone is string && data.phone.size() <= 25 &&
+             data.paymentMethods is string && data.paymentMethods.size() <= 150 &&
+             (!('pagoMovilData' in data) || (data.pagoMovilData is string && data.pagoMovilData.size() <= 150)) &&
+             (!('catalogPreview' in data) || (data.catalogPreview is string && data.catalogPreview.size() <= 1500)) &&
+             data.description is string && data.description.size() >= 2 && data.description.size() <= 600 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('verified' in data) || data.verified is bool) &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSectorSchedule(data) {
+      return data.sectorName is string && data.sectorName.size() >= 2 && data.sectorName.size() <= 60 &&
+             data.waterStatus in ['ACTIVO', 'PARCIAL', 'CORTE', 'SIN_REPORTE'] &&
+             data.waterNote is string && data.waterNote.size() <= 200 &&
+             data.powerStatus in ['ACTIVO', 'PARCIAL', 'CORTE', 'SIN_REPORTE'] &&
+             data.powerNote is string && data.powerNote.size() <= 200 &&
+             data.gasNote is string && data.gasNote.size() <= 200 &&
+             data.reporterId is string && data.reporterId == request.auth.uid &&
+             data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 80 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserFavorite(data) {
+      return data.itemId is string && isValidId(data.itemId) &&
+             data.itemType in ['BUSINESS', 'JOB', 'EVENT', 'MARKET_LISTING'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidUserLikedPost(data) {
+      return data.postId is string && isValidId(data.postId) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidJobApplication(data) {
+      return data.jobId is string && isValidId(data.jobId) &&
+             data.jobTitle is string && data.jobTitle.size() >= 1 && data.jobTitle.size() <= 120 &&
+             data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120 &&
+             data.applicantName is string && data.applicantName.size() >= 1 && data.applicantName.size() <= 80 &&
+             data.applicantPhone is string && data.applicantPhone.size() >= 1 && data.applicantPhone.size() <= 30 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCommunityPost(data) {
+      return data.authorId is string && data.authorId == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.postType in ['RECOMENDACION', 'PREGUNTA', 'FOTO', 'REPORTE', 'EVENTO'] &&
+             data.sector is string && data.sector.size() >= 1 && data.sector.size() <= 60 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 3 && data.body.size() <= 1000 &&
+             data.visibility == 'PUBLIC' &&
+             (!('eventDate' in data) || (data.eventDate is string && data.eventDate.size() <= 60)) &&
+             (!('photoDataUrl' in data) || (data.photoDataUrl is string && data.photoDataUrl.size() <= 250000)) &&
+             (!('authorPhotoDataUrl' in data) || (data.authorPhotoDataUrl is string && data.authorPhotoDataUrl.size() <= 250000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBusinessReview(data) {
+      return data.authorId is string && data.authorId == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.businessId is string && isValidId(data.businessId) &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() >= 3 && data.comment.size() <= 500 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidClassifiedAd(data) {
+      return data.ownerId is string && data.ownerId == request.auth.uid &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             data.category in ['VENTA', 'TECNICO'] &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() >= 3 && data.description.size() <= 600 &&
+             data.priceRef is string && data.priceRef.size() >= 1 && data.priceRef.size() <= 40 &&
+             data.sector is string && data.sector.size() >= 1 && data.sector.size() <= 60 &&
+             data.whatsapp is string && data.whatsapp.size() >= 7 && data.whatsapp.size() <= 25 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNewsReaction(data, reactionId) {
+      return data.authorId is string && data.authorId == request.auth.uid &&
+             data.newsId is string && isValidId(data.newsId) &&
+             reactionId == data.newsId + '_' + request.auth.uid &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNewsComment(data) {
+      return data.authorId is string && data.authorId == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.newsId is string && isValidId(data.newsId) &&
+             data.comment is string && data.comment.size() >= 2 && data.comment.size() <= 500 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCommunityReaction(data, reactionId) {
+      return data.authorId is string && data.authorId == request.auth.uid &&
+             data.postId is string && isValidId(data.postId) &&
+             reactionId == data.postId + '_' + request.auth.uid &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPriceReport(data) {
+      return data.authorId is string && data.authorId == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.category in ['ABASTOS', 'FARMACIA', 'GASOLINA', 'GENERAL'] &&
+             data.productName is string && data.productName.size() >= 2 && data.productName.size() <= 100 &&
+             data.storeName is string && data.storeName.size() >= 2 && data.storeName.size() <= 100 &&
+             data.sector is string && data.sector.size() >= 1 && data.sector.size() <= 60 &&
+             data.priceUsd is number && data.priceUsd >= 0 && data.priceUsd <= 100000 &&
+             data.priceBs is number && data.priceBs >= 0 && data.priceBs <= 100000000 &&
+             data.note is string && data.note.size() <= 200 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTransitReport(data) {
+      return data.authorId is string && data.authorId == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.routeName is string && data.routeName.size() >= 2 && data.routeName.size() <= 100 &&
+             data.routeType in ['BUSETA', 'MOTOTAXI', 'FERRY', 'PENERO'] &&
+             data.reportType in ['SIN_COLA', 'COLA', 'DESVIO', 'TARIFA', 'DISPONIBLE'] &&
+             data.fareBs is number && data.fareBs >= 0 && data.fareBs <= 1000000 &&
+             data.note is string && data.note.size() <= 250 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStationReport(data) {
+      return data.stationName is string && data.stationName.size() >= 2 && data.stationName.size() <= 100 &&
+             data.stationType in ['GASOLINA', 'FARMACIA'] &&
+             data.sector is string && data.sector.size() >= 1 && data.sector.size() <= 60 &&
+             data.lat is number && data.lat >= 9.95 && data.lat <= 10.90 &&
+             data.lng is number && data.lng >= -64.70 && data.lng <= -61.70 &&
+             data.status in ['SIN_COLA', 'COLA_CORTA', 'COLA_LARGA', 'SIN_COMBUSTIBLE', 'ABIERTA', 'CERRADA'] &&
+             data.note is string && data.note.size() <= 250 &&
+             data.reporterId is string && data.reporterId == request.auth.uid &&
+             data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 80 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCulturalEvent(data) {
+      return data.authorId is string && data.authorId == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.category in ['CULTURA', 'DEPORTE', 'FERIA', 'MUSICA', 'RELIGIOSO', 'JORNADA_GAS', 'VACUNACION', 'OPERATIVO', 'CORTE_LUZ', 'CORTE_AGUA'] &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+             data.venue is string && data.venue.size() >= 2 && data.venue.size() <= 120 &&
+             data.sector is string && data.sector.size() >= 1 && data.sector.size() <= 60 &&
+             data.eventDateText is string && data.eventDateText.size() >= 2 && data.eventDateText.size() <= 80 &&
+             data.eventMillis is int && data.eventMillis > 0 &&
+             data.description is string && data.description.size() >= 3 && data.description.size() <= 600 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBusinessPromotion(data) {
+      return data.businessId is string && isValidId(data.businessId) &&
+             data.ownerId is string && data.ownerId == request.auth.uid &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+             data.description is string && data.description.size() >= 2 && data.description.size() <= 400 &&
+             data.priceRef is string && data.priceRef.size() >= 1 && data.priceRef.size() <= 40 &&
+             (!('photoDataUrl' in data) || (data.photoDataUrl is string && data.photoDataUrl.size() <= 250000)) &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatThread(data) {
+      return data.participants is list &&
+             data.participants.size() == 2 &&
+             data.participants[0] is string && data.participants[1] is string &&
+             data.participants[0] != data.participants[1] &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             data.peerName is string && data.peerName.size() >= 1 && data.peerName.size() <= 80 &&
+             data.contextType in ['CLASSIFIED', 'BUSINESS', 'MARKET', 'DIRECT', 'JOB_OFFER'] &&
+             data.contextId is string && isValidId(data.contextId) &&
+             data.contextTitle is string && data.contextTitle.size() >= 1 && data.contextTitle.size() <= 120 &&
+             data.lastMessage is string && data.lastMessage.size() <= 400 &&
+             data.lastSenderId is string && (data.lastSenderId == request.auth.uid || data.lastSenderId in data.participants) &&
+             (!('offerAmount' in data) || (data.offerAmount is string && data.offerAmount.size() <= 40)) &&
+             (!('lastReadBy' in data) || (data.lastReadBy is map && data.lastReadBy.size() <= 2)) &&
+             (!('typingBy' in data) || (data.typingBy is map && data.typingBy.size() <= 2)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isOnlyOwnMapEntryChanged(fieldName) {
+      return !(fieldName in incoming().diff(existing()).affectedKeys()) ||
+             (
+               incoming()[fieldName] is map &&
+               incoming()[fieldName].size() <= 2 &&
+               incoming()[fieldName].diff(existing().get(fieldName, {})).affectedKeys().hasOnly([request.auth.uid])
+             );
+    }
+
+    function isValidChatMessage(data) {
+      return data.senderId is string && data.senderId == request.auth.uid &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+             data.text is string && data.text.size() <= 800 &&
+             (data.text.size() >= 1 ||
+               ('photoDataUrl' in data && data.photoDataUrl.size() > 0) ||
+               ('audioDataUrl' in data && data.audioDataUrl.size() > 0) ||
+               ('pinLat' in data && 'pinLng' in data)) &&
+             (!('offerAmount' in data) || (data.offerAmount is string && data.offerAmount.size() <= 40)) &&
+             (!('photoDataUrl' in data) || (data.photoDataUrl is string && data.photoDataUrl.size() <= 250000)) &&
+             (!('audioDataUrl' in data) || (data.audioDataUrl is string && data.audioDataUrl.size() <= 250000)) &&
+             (!('audioDurationSec' in data) || (data.audioDurationSec is int && data.audioDurationSec >= 0 && data.audioDurationSec <= 30)) &&
+             (!('pinLat' in data) || (data.pinLat is number && data.pinLat >= 9.95 && data.pinLat <= 10.90)) &&
+             (!('pinLng' in data) || (data.pinLng is number && data.pinLng >= -64.70 && data.pinLng <= -61.70)) &&
+             (!('pinLabel' in data) || (data.pinLabel is string && data.pinLabel.size() <= 140)) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidModerationReport(data) {
+      return data.reporterId is string && data.reporterId == request.auth.uid &&
+             data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 80 &&
+             data.targetType in ['COMMUNITY_POST', 'COMMUNITY_COMMENT', 'GLOBAL_CHAT', 'NEWS_COMMENT', 'BUSINESS', 'CLASSIFIED', 'MARKET_LISTING', 'PRICE_REPORT', 'STATION_REPORT', 'LOST_AND_FOUND', 'TRAFFIC_ALERT', 'COMMUNITY_POLL', 'MEDICINE_REPORT', 'BEACH_REPORT', 'JOB_OFFER'] &&
+             data.targetId is string && isValidId(data.targetId) &&
+             data.targetLabel is string && data.targetLabel.size() >= 1 && data.targetLabel.size() <= 120 &&
+             data.reason in ['INFO_FALSA', 'SPAM', 'OFENSIVO', 'CERRADO_DUPLICADO'] &&
+             data.details is string && data.details.size() <= 400 &&
+             data.status in ['OPEN', 'RESOLVED', 'DISMISSED'] &&
+             data.resolutionNote is string && data.resolutionNote.size() <= 300 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTourProgress(data, spotId) {
+      return data.spotId is string && data.spotId == spotId && isValidId(spotId) &&
+             data.visited is bool &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPublicProfile(data, userId) {
+      return data.uid is string && data.uid == userId && isValidId(userId) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('photoDataUrl' in data) || (data.photoDataUrl is string && data.photoDataUrl.size() <= 250000)) &&
+             data.occupation is string && data.occupation.size() <= 80 &&
+             data.bio is string && data.bio.size() <= 300 &&
+             data.badge is string && data.badge.size() <= 40 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMarketListing(data) {
+      return data.authorUid is string && data.authorUid == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             (!('authorPhotoDataUrl' in data) || (data.authorPhotoDataUrl is string && data.authorPhotoDataUrl.size() <= 250000)) &&
+             data.type in ['PRODUCT', 'SERVICE', 'RENT_ROOM', 'RENT_LOCAL', 'RENT_VEHICLE', 'SWAP'] &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+             data.description is string && data.description.size() >= 2 && data.description.size() <= 600 &&
+             data.priceUsd is number && data.priceUsd >= 0 && data.priceUsd <= 1000000 &&
+             data.zone is string && data.zone.size() >= 1 && data.zone.size() <= 60 &&
+             (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 25)) &&
+             (!('photoDataUrl' in data) || (data.photoDataUrl is string && data.photoDataUrl.size() <= 250000)) &&
+             (!('acceptsSwap' in data) || data.acceptsSwap is bool) &&
+             data.status in ['ACTIVE', 'SOLD'] &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCommunityComment(data) {
+      return data.postId is string && isValidId(data.postId) &&
+             data.authorUid is string && data.authorUid == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             (!('authorPhotoDataUrl' in data) || (data.authorPhotoDataUrl is string && data.authorPhotoDataUrl.size() <= 250000)) &&
+             (!('replyToCommentId' in data) || (data.replyToCommentId is string && data.replyToCommentId.size() <= 128)) &&
+             (!('replyToAuthor' in data) || (data.replyToAuthor is string && data.replyToAuthor.size() <= 80)) &&
+             (!('replyToAuthorUid' in data) || (data.replyToAuthorUid is string && data.replyToAuthorUid.size() <= 128)) &&
+             (!('replyToText' in data) || (data.replyToText is string && data.replyToText.size() <= 160)) &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCommentReaction(data, reactionId) {
+      return data.authorId is string && data.authorId == request.auth.uid &&
+             data.commentId is string && isValidId(data.commentId) &&
+             data.postId is string && isValidId(data.postId) &&
+             reactionId == data.commentId + '_' + request.auth.uid &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidGlobalChatMessage(data) {
+      return data.authorUid is string && data.authorUid == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             (!('authorPhotoDataUrl' in data) || (data.authorPhotoDataUrl is string && data.authorPhotoDataUrl.size() <= 250000)) &&
+             (!('authorBadge' in data) || (data.authorBadge is string && data.authorBadge.size() <= 40)) &&
+             (!('replyToId' in data) || (data.replyToId is string && data.replyToId.size() <= 128)) &&
+             (!('replyToAuthor' in data) || (data.replyToAuthor is string && data.replyToAuthor.size() <= 80)) &&
+             (!('replyToText' in data) || (data.replyToText is string && data.replyToText.size() <= 160)) &&
+             (!('mentions' in data) || (data.mentions is list && data.mentions.size() <= 10)) &&
+             (!('sector' in data) || (data.sector is string && data.sector.size() <= 60)) &&
+             (!('photoDataUrl' in data) || (data.photoDataUrl is string && data.photoDataUrl.size() <= 250000)) &&
+             (!('reactions' in data) || (data.reactions is map && data.reactions.size() <= 12)) &&
+             (!('pinned' in data) || data.pinned is bool) &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidMarketRating(data, ratingId) {
+      return data.chatId is string && isValidId(data.chatId) &&
+             ratingId == data.chatId + '_' + request.auth.uid &&
+             data.listingId is string && isValidId(data.listingId) &&
+             data.raterUid is string && data.raterUid == request.auth.uid &&
+             data.targetUid is string && isValidId(data.targetUid) &&
+             data.raterUid != data.targetUid &&
+             data.raterName is string && data.raterName.size() >= 1 && data.raterName.size() <= 80 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() <= 400 &&
+             data.visibility == 'PUBLIC' &&
+             exists(/databases/$(database)/documents/chats/$(data.chatId)) &&
+             get(/databases/$(database)/documents/chats/$(data.chatId)).data.contextType == 'MARKET' &&
+             request.auth.uid in get(/databases/$(database)/documents/chats/$(data.chatId)).data.participants &&
+             data.targetUid in get(/databases/$(database)/documents/chats/$(data.chatId)).data.participants &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidServiceHistory(data) {
+      return data.sectorId is string && isValidId(data.sectorId) &&
+             data.sectorName is string && data.sectorName.size() >= 2 && data.sectorName.size() <= 60 &&
+             data.serviceType in ['AGUA', 'LUZ', 'GAS'] &&
+             data.status in ['ACTIVO', 'PARCIAL', 'CORTE', 'SIN_REPORTE'] &&
+             data.dayKey is string && data.dayKey.size() == 10 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             data.authorUid is string && data.authorUid == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidBoatReport(data) {
+      return data.routeName is string && data.routeName.size() >= 2 && data.routeName.size() <= 100 &&
+             data.boatOrOperator is string && data.boatOrOperator.size() >= 1 && data.boatOrOperator.size() <= 80 &&
+             data.departureText is string && data.departureText.size() >= 1 && data.departureText.size() <= 80 &&
+             data.status in ['SALIENDO', 'EN_ESPERA', 'COMPLETO', 'SUSPENDIDO'] &&
+             (!('fareRef' in data) || (data.fareRef is string && data.fareRef.size() <= 40)) &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 250)) &&
+             data.authorUid is string && data.authorUid == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTechnicianAvailability(data, userId) {
+      return data.uid is string && data.uid == userId && isValidId(userId) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.tradeCategory in ['ELECTRICISTA', 'MECANICO', 'PLOMERO', 'GRUA', 'REFRIGERACION', 'TECNICO'] &&
+             data.zone is string && data.zone.size() >= 1 && data.zone.size() <= 60 &&
+             data.whatsapp is string && data.whatsapp.size() <= 25 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             (!('photoDataUrl' in data) || (data.photoDataUrl is string && data.photoDataUrl.size() <= 250000)) &&
+             data.availableNow is bool &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLostAndFound(data) {
+      return data.authorUid is string && data.authorUid == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             (!('authorPhotoDataUrl' in data) || (data.authorPhotoDataUrl is string && data.authorPhotoDataUrl.size() <= 250000)) &&
+             data.category in ['MASCOTA', 'OBJETO', 'DONACION', 'MEDICINA'] &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+             data.description is string && data.description.size() >= 2 && data.description.size() <= 600 &&
+             data.zone is string && data.zone.size() >= 1 && data.zone.size() <= 60 &&
+             (!('contactWa' in data) || (data.contactWa is string && data.contactWa.size() <= 25)) &&
+             (!('photoDataUrl' in data) || (data.photoDataUrl is string && data.photoDataUrl.size() <= 250000)) &&
+             data.status in ['ACTIVO', 'RESUELTO'] &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTrafficAlert(data) {
+      return data.authorUid is string && data.authorUid == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.alertType in ['LLUVIA', 'MAREA_ALTA', 'TRAFICO', 'CHOQUE', 'CIERRE_VIA'] &&
+             data.severity in ['LEVE', 'MODERADA', 'ALTA'] &&
+             data.sector is string && data.sector.size() >= 1 && data.sector.size() <= 60 &&
+             data.description is string && data.description.size() >= 2 && data.description.size() <= 300 &&
+             data.lat is number && data.lat >= 9.95 && data.lat <= 10.90 &&
+             data.lng is number && data.lng >= -64.70 && data.lng <= -61.70 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidMedicineReport(data) {
+      return data.authorUid is string && data.authorUid == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.medicineName is string && data.medicineName.size() >= 2 && data.medicineName.size() <= 100 &&
+             data.pharmacyName is string && data.pharmacyName.size() >= 2 && data.pharmacyName.size() <= 100 &&
+             data.sector is string && data.sector.size() >= 1 && data.sector.size() <= 60 &&
+             data.priceUsd is number && data.priceUsd >= 0 && data.priceUsd <= 10000 &&
+             data.priceBs is number && data.priceBs >= 0 && data.priceBs <= 10000000 &&
+             data.stockStatus in ['DISPONIBLE', 'POCAS_UNIDADES', 'AGOTADO'] &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidBeachReport(data) {
+      return data.beachId is string && isValidId(data.beachId) &&
+             data.beachName is string && data.beachName.size() >= 2 && data.beachName.size() <= 80 &&
+             data.authorUid is string && data.authorUid == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.cleanlinessRating is int && data.cleanlinessRating >= 1 && data.cleanlinessRating <= 5 &&
+             data.parkingInfo is string && data.parkingInfo.size() <= 120 &&
+             data.toldoPriceUsd is number && data.toldoPriceUsd >= 0 && data.toldoPriceUsd <= 500 &&
+             data.lunchPriceUsd is number && data.lunchPriceUsd >= 0 && data.lunchPriceUsd <= 500 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 250)) &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidJobOffer(data) {
+      return data.authorUid is string && data.authorUid == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             (!('authorPhotoDataUrl' in data) || (data.authorPhotoDataUrl is string && data.authorPhotoDataUrl.size() <= 250000)) &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 100 &&
+             data.company is string && data.company.size() >= 2 && data.company.size() <= 100 &&
+             data.sector in ['Comercio', 'Salud', 'Tecnología', 'Oficios', 'Turismo', 'Educación', 'Logística', 'Gastronomía', 'Otro'] &&
+             data.municipality is string && data.municipality.size() >= 2 && data.municipality.size() <= 60 &&
+             data.modality in ['Presencial', 'Medio tiempo', 'Por turnos', 'Remoto', 'Por proyecto'] &&
+             data.salaryRef is string && data.salaryRef.size() >= 1 && data.salaryRef.size() <= 60 &&
+             data.description is string && data.description.size() >= 4 && data.description.size() <= 600 &&
+             data.requirements is string && data.requirements.size() <= 400 &&
+             (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 25)) &&
+             data.status in ['ACTIVA', 'CERRADA'] &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCommunityPoll(data) {
+      return data.authorUid is string && data.authorUid == request.auth.uid &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.question is string && data.question.size() >= 5 && data.question.size() <= 180 &&
+             data.sector is string && data.sector.size() >= 1 && data.sector.size() <= 60 &&
+             data.options is list && data.options.size() >= 2 && data.options.size() <= 5 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPollVote(data, voteId) {
+      return data.authorId is string && data.authorId == request.auth.uid &&
+             data.pollId is string && isValidId(data.pollId) &&
+             voteId == data.pollId + '_' + request.auth.uid &&
+             data.optionIndex is int && data.optionIndex >= 0 && data.optionIndex <= 4 &&
+             data.visibility == 'PUBLIC' &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- 1. Private User Profile & CV ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'trade', 'phone', 'bio', 'exchangeRate', 'eurExchangeRate', 'manualBcvEnabled', 'subscribedSectors', 'alertTopics', 'savedEventIds', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'trade', 'phone', 'bio', 'exchangeRate', 'eurExchangeRate', 'manualBcvEnabled', 'subscribedSectors', 'alertTopics', 'savedEventIds', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /favorites/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().itemId == itemId &&
+                         incoming().keys().hasAll(['itemId', 'itemType', 'createdAt']) &&
+                         incoming().keys().hasOnly(['itemId', 'itemType', 'createdAt']) &&
+                         isValidUserFavorite(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      match /liked_posts/{postId} {
+        allow get: if isOwner(userId) && isValidId(postId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(postId) &&
+                         incoming().postId == postId &&
+                         incoming().keys().hasAll(['postId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['postId', 'createdAt']) &&
+                         isValidUserLikedPost(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(postId);
+      }
+
+      match /applications/{jobId} {
+        allow get: if isOwner(userId) && isValidId(jobId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(jobId) &&
+                         incoming().jobId == jobId &&
+                         incoming().keys().hasAll(['jobId', 'jobTitle', 'companyName', 'applicantName', 'applicantPhone', 'summary', 'createdAt']) &&
+                         incoming().keys().hasOnly(['jobId', 'jobTitle', 'companyName', 'applicantName', 'applicantPhone', 'summary', 'createdAt']) &&
+                         isValidJobApplication(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(jobId);
+      }
+
+      match /tour_progress/{spotId} {
+        allow get: if isOwner(userId) && isValidId(spotId);
+        allow list: if isOwner(userId);
+        allow create, update: if isOwner(userId) &&
+                                 isValidId(spotId) &&
+                                 incoming().keys().hasAll(['spotId', 'visited', 'updatedAt']) &&
+                                 incoming().keys().hasOnly(['spotId', 'visited', 'updatedAt']) &&
+                                 isValidTourProgress(incoming(), spotId);
+        allow delete: if isOwner(userId) && isValidId(spotId);
+      }
+    }
+
+    // --- 2. User-Created & Editable Businesses ---
+    match /businesses/{businessId} {
+      allow get: if isSignedIn() && isValidId(businessId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(businessId) &&
+                       incoming().keys().hasAll(['ownerId', 'name', 'category', 'sector', 'address', 'lat', 'lng', 'hoursSummary', 'weeklyHours', 'openNow', 'onDuty', 'whatsapp', 'phone', 'paymentMethods', 'description', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'name', 'category', 'sector', 'address', 'lat', 'lng', 'hoursSummary', 'weeklyHours', 'openNow', 'onDuty', 'whatsapp', 'phone', 'paymentMethods', 'pagoMovilData', 'catalogPreview', 'description', 'photoUrl', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidBusiness(incoming());
+      allow update: if isSignedIn() && isValidId(businessId) && (
+                       (
+                         isValidBusiness(incoming()) &&
+                         existing().ownerId == request.auth.uid &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'sector', 'address', 'lat', 'lng', 'hoursSummary', 'weeklyHours', 'openNow', 'onDuty', 'whatsapp', 'phone', 'paymentMethods', 'pagoMovilData', 'catalogPreview', 'description', 'photoUrl', 'updatedAt'])
+                       ) || (
+                         isModerator() &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['verified', 'updatedAt']) &&
+                         incoming().verified is bool &&
+                         isValidTimestamp(incoming().updatedAt)
+                       )
+                     );
+      allow delete: if isSignedIn() && isValidId(businessId) && (existing().ownerId == request.auth.uid || isModerator());
+    }
+
+    // --- 3. Sector Utility Schedules (Water, Power, Gas) ---
+    match /sector_schedules/{sectorId} {
+      allow get: if isSignedIn() && isValidId(sectorId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(sectorId) &&
+                       incoming().keys().hasAll(['sectorName', 'waterStatus', 'waterNote', 'powerStatus', 'powerNote', 'gasNote', 'reporterId', 'reporterName', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['sectorName', 'waterStatus', 'waterNote', 'powerStatus', 'powerNote', 'gasNote', 'reporterId', 'reporterName', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidSectorSchedule(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(sectorId) &&
+                       isValidSectorSchedule(incoming()) &&
+                       incoming().sectorName == existing().sectorName &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['waterStatus', 'waterNote', 'powerStatus', 'powerNote', 'gasNote', 'reporterId', 'reporterName', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- 4. Public Community Feed ---
+    match /community_posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(postId) &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'postType', 'sector', 'title', 'body', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'postType', 'sector', 'title', 'body', 'visibility', 'eventDate', 'photoDataUrl', 'authorPhotoDataUrl', 'createdAt', 'updatedAt']) &&
+                       isValidCommunityPost(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(postId) &&
+                       isValidCommunityPost(incoming()) &&
+                       existing().authorId == request.auth.uid &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['postType', 'sector', 'title', 'body', 'eventDate', 'photoDataUrl', 'authorPhotoDataUrl', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(postId) && (existing().authorId == request.auth.uid || isModerator());
+    }
+
+    // --- 5. Business Reviews ---
+    match /business_reviews/{reviewId} {
+      allow get: if isSignedIn() && isValidId(reviewId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(reviewId) &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'businessId', 'rating', 'comment', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'businessId', 'rating', 'comment', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidBusinessReview(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(reviewId) &&
+                       isValidBusinessReview(incoming()) &&
+                       existing().authorId == request.auth.uid &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().businessId == existing().businessId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(reviewId) && existing().authorId == request.auth.uid;
+    }
+
+    // --- 6. Local Classifieds & Technicians ---
+    match /classifieds/{adId} {
+      allow get: if isSignedIn() && isValidId(adId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(adId) &&
+                       incoming().keys().hasAll(['ownerId', 'ownerName', 'category', 'title', 'description', 'priceRef', 'sector', 'whatsapp', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'ownerName', 'category', 'title', 'description', 'priceRef', 'sector', 'whatsapp', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidClassifiedAd(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(adId) &&
+                       isValidClassifiedAd(incoming()) &&
+                       existing().ownerId == request.auth.uid &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['category', 'title', 'description', 'priceRef', 'sector', 'whatsapp', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(adId) && (existing().ownerId == request.auth.uid || isModerator());
+    }
+
+    // --- 7. News Reactions (Real-time Likes) ---
+    match /news_reactions/{reactionId} {
+      allow get: if isSignedIn() && isValidId(reactionId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(reactionId) &&
+                       incoming().keys().hasAll(['authorId', 'newsId', 'visibility', 'createdAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'newsId', 'visibility', 'createdAt']) &&
+                       isValidNewsReaction(incoming(), reactionId);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(reactionId) && existing().authorId == request.auth.uid;
+    }
+
+    // --- 8. News Comments (Real-time Discussion) ---
+    match /news_comments/{commentId} {
+      allow get: if isSignedIn() && isValidId(commentId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(commentId) &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'newsId', 'comment', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'newsId', 'comment', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidNewsComment(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(commentId) &&
+                       isValidNewsComment(incoming()) &&
+                       existing().authorId == request.auth.uid &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().newsId == existing().newsId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['comment', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(commentId) && (existing().authorId == request.auth.uid || isModerator());
+    }
+
+    // --- 9. Community Post Reactions (Real-time Cross-User Likes) ---
+    match /community_reactions/{reactionId} {
+      allow get: if isSignedIn() && isValidId(reactionId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(reactionId) &&
+                       incoming().keys().hasAll(['authorId', 'postId', 'visibility', 'createdAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'postId', 'visibility', 'createdAt']) &&
+                       isValidCommunityReaction(incoming(), reactionId);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(reactionId) && existing().authorId == request.auth.uid;
+    }
+
+    // --- 10. Price Comparison Reports ---
+    match /price_reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'category', 'productName', 'storeName', 'sector', 'priceUsd', 'priceBs', 'note', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'category', 'productName', 'storeName', 'sector', 'priceUsd', 'priceBs', 'note', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidPriceReport(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       isValidPriceReport(incoming()) &&
+                       existing().authorId == request.auth.uid &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(reportId) && (existing().authorId == request.auth.uid || isModerator());
+    }
+
+    // --- 11. Live Transit Reports ---
+    match /transit_reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'routeName', 'routeType', 'reportType', 'fareBs', 'note', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'routeName', 'routeType', 'reportType', 'fareBs', 'note', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidTransitReport(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       isValidTransitReport(incoming()) &&
+                       existing().authorId == request.auth.uid &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(reportId) && (existing().authorId == request.auth.uid || isModerator());
+    }
+
+    // --- 12. Live Gas Stations & On-Duty Pharmacies ---
+    match /station_reports/{stationId} {
+      allow get: if isSignedIn() && isValidId(stationId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(stationId) &&
+                       incoming().keys().hasAll(['stationName', 'stationType', 'sector', 'lat', 'lng', 'status', 'note', 'reporterId', 'reporterName', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['stationName', 'stationType', 'sector', 'lat', 'lng', 'status', 'note', 'reporterId', 'reporterName', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidStationReport(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(stationId) &&
+                       isValidStationReport(incoming()) &&
+                       incoming().stationName == existing().stationName &&
+                       incoming().stationType == existing().stationType &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'reporterId', 'reporterName', 'updatedAt']);
+      allow delete: if isModerator();
+    }
+
+    // --- 13. Cultural & Sports Events Agenda ---
+    match /cultural_events/{eventId} {
+      allow get: if isSignedIn() && isValidId(eventId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'category', 'title', 'venue', 'sector', 'eventDateText', 'eventMillis', 'description', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'category', 'title', 'venue', 'sector', 'eventDateText', 'eventMillis', 'description', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidCulturalEvent(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       isValidCulturalEvent(incoming()) &&
+                       existing().authorId == request.auth.uid &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(eventId) && (existing().authorId == request.auth.uid || isModerator());
+    }
+
+    // --- 14. Business Daily Promotions & Menu Photos ---
+    match /business_promotions/{promoId} {
+      allow get: if isSignedIn() && isValidId(promoId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(promoId) &&
+                       incoming().keys().hasAll(['businessId', 'ownerId', 'ownerName', 'title', 'description', 'priceRef', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['businessId', 'ownerId', 'ownerName', 'title', 'description', 'priceRef', 'photoDataUrl', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidBusinessPromotion(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(promoId) &&
+                       isValidBusinessPromotion(incoming()) &&
+                       existing().ownerId == request.auth.uid &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().businessId == existing().businessId &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(promoId) && (existing().ownerId == request.auth.uid || isModerator());
+    }
+
+    // --- 15. Private 1-to-1 Direct Chat & Classified Offers ---
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && isValidId(chatId) && (resource == null || request.auth.uid in existing().participants);
+      allow list: if isSignedIn() && request.auth.uid in existing().participants;
+      allow create: if isSignedIn() &&
+                       isValidId(chatId) &&
+                       request.auth.uid in incoming().participants &&
+                       incoming().lastSenderId == request.auth.uid &&
+                       incoming().keys().hasAll(['participants', 'ownerName', 'peerName', 'contextType', 'contextId', 'contextTitle', 'lastMessage', 'lastSenderId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['participants', 'ownerName', 'peerName', 'contextType', 'contextId', 'contextTitle', 'lastMessage', 'lastSenderId', 'offerAmount', 'lastReadBy', 'typingBy', 'createdAt', 'updatedAt']) &&
+                       isValidChatThread(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(chatId) &&
+                       request.auth.uid in existing().participants &&
+                       incoming().participants == existing().participants &&
+                       incoming().contextId == existing().contextId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastSenderId', 'offerAmount', 'lastReadBy', 'typingBy', 'updatedAt']) &&
+                       isOnlyOwnMapEntryChanged('lastReadBy') &&
+                       isOnlyOwnMapEntryChanged('typingBy') &&
+                       isValidChatThread(incoming()) &&
+                       (
+                         !('lastMessage' in incoming().diff(existing()).affectedKeys()) ||
+                         incoming().lastSenderId == request.auth.uid
+                       ) &&
+                       (
+                         incoming().lastSenderId == existing().lastSenderId ||
+                         incoming().lastSenderId == request.auth.uid
+                       );
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get, list: if isSignedIn() &&
+                            isValidId(chatId) &&
+                            request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+        allow create: if isSignedIn() &&
+                         isValidId(chatId) &&
+                         isValidId(messageId) &&
+                         request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants &&
+                         incoming().keys().hasAll(['senderId', 'senderName', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['senderId', 'senderName', 'text', 'offerAmount', 'photoDataUrl', 'audioDataUrl', 'audioDurationSec', 'pinLat', 'pinLng', 'pinLabel', 'createdAt']) &&
+                         isValidChatMessage(incoming());
+        allow update, delete: if false;
+      }
+    }
+
+    // --- 16. Moderation Reports ---
+    match /moderation_reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().reporterId == request.auth.uid || isModerator());
+      allow list: if isSignedIn() && (existing().reporterId == request.auth.uid || isModerator());
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().status == 'OPEN' &&
+                       incoming().resolutionNote == '' &&
+                       incoming().keys().hasAll(['reporterId', 'reporterName', 'targetType', 'targetId', 'targetLabel', 'reason', 'details', 'status', 'resolutionNote', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['reporterId', 'reporterName', 'targetType', 'targetId', 'targetLabel', 'reason', 'details', 'status', 'resolutionNote', 'createdAt', 'updatedAt']) &&
+                       isValidModerationReport(incoming());
+      allow update: if isModerator() &&
+                       isValidId(reportId) &&
+                       incoming().reporterId == existing().reporterId &&
+                       incoming().targetId == existing().targetId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote', 'updatedAt']) &&
+                       incoming().status in ['OPEN', 'RESOLVED', 'DISMISSED'] &&
+                       incoming().resolutionNote is string && incoming().resolutionNote.size() <= 300 &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow delete: if isModerator();
+    }
+
+    // --- 17. Public User Profiles (no private email/phone) ---
+    match /public_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().badge == '' &&
+                       incoming().keys().hasAll(['uid', 'displayName', 'occupation', 'bio', 'badge', 'visibility', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'displayName', 'photoDataUrl', 'occupation', 'bio', 'badge', 'visibility', 'updatedAt']) &&
+                       isValidPublicProfile(incoming(), userId);
+      allow update: if isSignedIn() && isValidId(userId) && (
+                       (
+                         isOwner(userId) &&
+                         isValidPublicProfile(incoming(), userId) &&
+                         incoming().uid == existing().uid &&
+                         ((!('badge' in existing()) && incoming().badge == '') || ('badge' in existing() && incoming().badge == existing().badge)) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoDataUrl', 'occupation', 'bio', 'badge', 'updatedAt'])
+                       ) || (
+                         isModerator() &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['badge', 'updatedAt']) &&
+                         incoming().badge is string && incoming().badge.size() <= 40 &&
+                         isValidTimestamp(incoming().updatedAt)
+                       )
+                     );
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // --- 18. Mercado (Products & Services) ---
+    match /market_listings/{listingId} {
+      allow get: if isSignedIn() && isValidId(listingId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       incoming().keys().hasAll(['authorUid', 'authorName', 'type', 'title', 'description', 'priceUsd', 'zone', 'status', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorUid', 'authorName', 'authorPhotoDataUrl', 'type', 'title', 'description', 'priceUsd', 'zone', 'whatsapp', 'photoDataUrl', 'acceptsSwap', 'status', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidMarketListing(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       isValidMarketListing(incoming()) &&
+                       existing().authorUid == request.auth.uid &&
+                       incoming().authorUid == existing().authorUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['authorName', 'authorPhotoDataUrl', 'type', 'title', 'description', 'priceUsd', 'zone', 'whatsapp', 'photoDataUrl', 'acceptsSwap', 'status', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(listingId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 19. Community Post Comments ---
+    match /community_comments/{commentId} {
+      allow get: if isSignedIn() && isValidId(commentId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(commentId) &&
+                       incoming().keys().hasAll(['postId', 'authorUid', 'authorName', 'text', 'visibility', 'createdAt']) &&
+                       incoming().keys().hasOnly(['postId', 'authorUid', 'authorName', 'authorPhotoDataUrl', 'replyToCommentId', 'replyToAuthor', 'replyToAuthorUid', 'replyToText', 'text', 'visibility', 'createdAt']) &&
+                       isValidCommunityComment(incoming());
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(commentId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 19b. Community Comment Reactions (Real-time Likes) ---
+    match /comment_reactions/{reactionId} {
+      allow get: if isSignedIn() && isValidId(reactionId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(reactionId) &&
+                       incoming().keys().hasAll(['authorId', 'commentId', 'postId', 'visibility', 'createdAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'commentId', 'postId', 'visibility', 'createdAt']) &&
+                       isValidCommentReaction(incoming(), reactionId);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(reactionId) && existing().authorId == request.auth.uid;
+    }
+
+    // --- 20. Global Chat Room ---
+    match /global_chat/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(messageId) &&
+                       (!('pinned' in incoming()) || incoming().pinned == false || isModerator()) &&
+                       incoming().keys().hasAll(['authorUid', 'authorName', 'text', 'visibility', 'createdAt']) &&
+                       incoming().keys().hasOnly(['authorUid', 'authorName', 'authorPhotoDataUrl', 'authorBadge', 'replyToId', 'replyToAuthor', 'replyToText', 'mentions', 'sector', 'photoDataUrl', 'reactions', 'pinned', 'text', 'visibility', 'createdAt']) &&
+                       isValidGlobalChatMessage(incoming());
+      allow update: if isSignedIn() && isValidId(messageId) && (
+                       (
+                         isModerator() &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['pinned']) &&
+                         incoming().pinned is bool
+                       ) || (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['reactions']) &&
+                         incoming().reactions is map &&
+                         incoming().reactions.size() <= 12
+                       )
+                     );
+      allow delete: if isSignedIn() && isValidId(messageId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 21. Mercado Ratings (strictly gated by existing MARKET chat thread) ---
+    match /market_ratings/{ratingId} {
+      allow get: if isSignedIn() && isValidId(ratingId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(ratingId) &&
+                       incoming().keys().hasAll(['chatId', 'listingId', 'raterUid', 'targetUid', 'raterName', 'rating', 'comment', 'visibility', 'createdAt']) &&
+                       incoming().keys().hasOnly(['chatId', 'listingId', 'raterUid', 'targetUid', 'raterName', 'rating', 'comment', 'visibility', 'createdAt']) &&
+                       isValidMarketRating(incoming(), ratingId);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(ratingId) && (existing().raterUid == request.auth.uid || isModerator());
+    }
+
+    // --- 22. Sector Service Outage History (7-day heatmap & charts) ---
+    match /service_history/{historyId} {
+      allow get: if isSignedIn() && isValidId(historyId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(historyId) &&
+                       incoming().keys().hasAll(['sectorId', 'sectorName', 'serviceType', 'status', 'dayKey', 'authorUid', 'authorName', 'visibility', 'createdAt']) &&
+                       incoming().keys().hasOnly(['sectorId', 'sectorName', 'serviceType', 'status', 'dayKey', 'note', 'authorUid', 'authorName', 'visibility', 'createdAt']) &&
+                       isValidServiceHistory(incoming());
+      allow update: if false;
+      allow delete: if isModerator();
+    }
+
+    // --- 23. Mochima Boat Live Reports ---
+    match /boat_reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().keys().hasAll(['routeName', 'boatOrOperator', 'departureText', 'status', 'authorUid', 'authorName', 'visibility', 'createdAt']) &&
+                       incoming().keys().hasOnly(['routeName', 'boatOrOperator', 'departureText', 'status', 'fareRef', 'note', 'authorUid', 'authorName', 'visibility', 'createdAt']) &&
+                       isValidBoatReport(incoming());
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(reportId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 24. Live Technician Availability ("Estoy disponible ahora") ---
+    match /technician_availability/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create, update: if isOwner(userId) &&
+                               isValidId(userId) &&
+                               incoming().keys().hasAll(['uid', 'displayName', 'tradeCategory', 'zone', 'whatsapp', 'availableNow', 'visibility', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['uid', 'displayName', 'tradeCategory', 'zone', 'whatsapp', 'note', 'photoDataUrl', 'availableNow', 'visibility', 'updatedAt']) &&
+                               isValidTechnicianAvailability(incoming(), userId);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // --- 25. Lost & Found, Pets & Urgent Donations ---
+    match /lost_and_found/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(itemId) &&
+                       incoming().keys().hasAll(['authorUid', 'authorName', 'category', 'title', 'description', 'zone', 'status', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorUid', 'authorName', 'authorPhotoDataUrl', 'category', 'title', 'description', 'zone', 'contactWa', 'photoDataUrl', 'status', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidLostAndFound(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(itemId) &&
+                       existing().authorUid == request.auth.uid &&
+                       incoming().authorUid == existing().authorUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                       incoming().status in ['ACTIVO', 'RESUELTO'] &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow delete: if isSignedIn() && isValidId(itemId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 26. Live Rain, High Tide & Traffic Alerts ---
+    match /traffic_alerts/{alertId} {
+      allow get: if isSignedIn() && isValidId(alertId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(alertId) &&
+                       incoming().keys().hasAll(['authorUid', 'authorName', 'alertType', 'severity', 'sector', 'description', 'lat', 'lng', 'visibility', 'createdAt']) &&
+                       incoming().keys().hasOnly(['authorUid', 'authorName', 'alertType', 'severity', 'sector', 'description', 'lat', 'lng', 'visibility', 'createdAt']) &&
+                       isValidTrafficAlert(incoming());
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(alertId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 27. Neighborhood Polls & Deterministic Per-User Votes ---
+    match /community_polls/{pollId} {
+      allow get: if isSignedIn() && isValidId(pollId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(pollId) &&
+                       incoming().keys().hasAll(['authorUid', 'authorName', 'question', 'sector', 'options', 'visibility', 'createdAt']) &&
+                       incoming().keys().hasOnly(['authorUid', 'authorName', 'question', 'sector', 'options', 'visibility', 'createdAt']) &&
+                       isValidCommunityPoll(incoming());
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(pollId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    match /poll_votes/{voteId} {
+      allow get: if isSignedIn() && isValidId(voteId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create, update: if isSignedIn() &&
+                              isValidId(voteId) &&
+                              incoming().keys().hasAll(['authorId', 'pollId', 'optionIndex', 'visibility', 'updatedAt']) &&
+                              incoming().keys().hasOnly(['authorId', 'pollId', 'optionIndex', 'visibility', 'updatedAt']) &&
+                              isValidPollVote(incoming(), voteId);
+      allow delete: if isSignedIn() && isValidId(voteId) && existing().authorId == request.auth.uid;
+    }
+
+    // --- 28. Pharmacy Medicine Stock Reports ---
+    match /medicine_reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().keys().hasAll(['authorUid', 'authorName', 'medicineName', 'pharmacyName', 'sector', 'priceUsd', 'priceBs', 'stockStatus', 'visibility', 'createdAt']) &&
+                       incoming().keys().hasOnly(['authorUid', 'authorName', 'medicineName', 'pharmacyName', 'sector', 'priceUsd', 'priceBs', 'stockStatus', 'note', 'visibility', 'createdAt']) &&
+                       isValidMedicineReport(incoming());
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(reportId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 29. Beach & Gastronomy Live Reports (Mochima & San Luis) ---
+    match /beach_reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().keys().hasAll(['beachId', 'beachName', 'authorUid', 'authorName', 'cleanlinessRating', 'parkingInfo', 'toldoPriceUsd', 'lunchPriceUsd', 'visibility', 'createdAt']) &&
+                       incoming().keys().hasOnly(['beachId', 'beachName', 'authorUid', 'authorName', 'cleanlinessRating', 'parkingInfo', 'toldoPriceUsd', 'lunchPriceUsd', 'note', 'visibility', 'createdAt']) &&
+                       isValidBeachReport(incoming());
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(reportId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 30. Employer Job Offers (job_offers) ---
+    match /job_offers/{offerId} {
+      allow get: if isSignedIn() && isValidId(offerId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(offerId) &&
+                       incoming().keys().hasAll(['authorUid', 'authorName', 'title', 'company', 'sector', 'municipality', 'modality', 'salaryRef', 'description', 'requirements', 'status', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorUid', 'authorName', 'authorPhotoDataUrl', 'title', 'company', 'sector', 'municipality', 'modality', 'salaryRef', 'description', 'requirements', 'whatsapp', 'status', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().status == 'ACTIVA' &&
+                       isValidJobOffer(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(offerId) &&
+                       existing().authorUid == request.auth.uid &&
+                       incoming().authorUid == existing().authorUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                       incoming().status in ['ACTIVA', 'CERRADA'] &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow delete: if isSignedIn() && isValidId(offerId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 31. App Release Metadata for Auto/Manual Update Checks ---
+    function isValidAppRelease(data) {
+      return data.latestVersionName is string && data.latestVersionName.size() >= 1 && data.latestVersionName.size() <= 32 &&
+             data.latestVersionCode is int && data.latestVersionCode >= 1 && data.latestVersionCode <= 100000 &&
+             data.minSupportedVersionCode is int && data.minSupportedVersionCode >= 1 && data.minSupportedVersionCode <= data.latestVersionCode &&
+             data.downloadUrl is string && data.downloadUrl.size() <= 500 &&
+             (data.downloadUrl == '' || data.downloadUrl.matches('^https://.+')) &&
+             data.releaseNotes is string && data.releaseNotes.size() <= 1000 &&
+             data.mandatory is bool &&
+             data.visibility == 'PUBLIC' &&
+             data.updatedBy is string && data.updatedBy == request.auth.uid &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /app_releases/{releaseId} {
+      allow get: if isSignedIn() && isValidId(releaseId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create, update: if isModerator() &&
+                               releaseId == 'latest' &&
+                               incoming().keys().hasAll(['latestVersionName', 'latestVersionCode', 'minSupportedVersionCode', 'downloadUrl', 'releaseNotes', 'mandatory', 'visibility', 'updatedBy', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['latestVersionName', 'latestVersionCode', 'minSupportedVersionCode', 'downloadUrl', 'releaseNotes', 'mandatory', 'visibility', 'updatedBy', 'updatedAt']) &&
+                               isValidAppRelease(incoming());
+      allow delete: if false;
+    }
+
+    // --- 32. Crowd Confirmations (confirmations) ---
+    match /confirmations/{confId} {
+      allow get: if isSignedIn() && isValidId(confId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create, update: if isSignedIn() &&
+                              isValidId(confId) &&
+                              incoming().authorUid == request.auth.uid &&
+                              incoming().targetType in ['TRAFFIC_ALERT', 'COMMUNITY_POST', 'STATION_REPORT'] &&
+                              incoming().targetId is string && isValidId(incoming().targetId) &&
+                              incoming().authorName is string && incoming().authorName.size() <= 80 &&
+                              incoming().visibility == 'PUBLIC' &&
+                              incoming().keys().hasOnly(['targetType', 'targetId', 'authorUid', 'authorName', 'visibility', 'createdAt']) &&
+                              isValidTimestamp(incoming().createdAt);
+      allow delete: if isSignedIn() && isValidId(confId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 33. Neighborhood / Condo Private Groups ---
+    match /neighborhood_groups/{groupId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() &&
+                       isValidId(groupId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 80 &&
+                       incoming().sector is string && incoming().sector.size() <= 60 &&
+                       incoming().description is string && incoming().description.size() <= 300 &&
+                       incoming().inviteCode is string && incoming().inviteCode.size() >= 4 && incoming().inviteCode.size() <= 20 &&
+                       incoming().ownerName is string && incoming().ownerName.size() <= 80 &&
+                       incoming().keys().hasOnly(['name', 'sector', 'description', 'inviteCode', 'ownerUid', 'ownerName', 'memberUids', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if isSignedIn() &&
+                       isValidId(groupId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         request.auth.uid in existing().memberUids ||
+                         (
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           request.auth.uid in incoming().memberUids
+                         )
+                       );
+      allow delete: if isSignedIn() && isValidId(groupId) && (existing().ownerUid == request.auth.uid || isModerator());
+
+      match /messages/{msgId} {
+        allow get, list: if isSignedIn() &&
+                            isValidId(groupId) &&
+                            request.auth.uid in get(/databases/$(database)/documents/neighborhood_groups/$(groupId)).data.memberUids;
+        allow create: if isSignedIn() &&
+                         isValidId(groupId) &&
+                         isValidId(msgId) &&
+                         request.auth.uid in get(/databases/$(database)/documents/neighborhood_groups/$(groupId)).data.memberUids &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().senderName is string && incoming().senderName.size() <= 80 &&
+                         incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 500 &&
+                         incoming().urgent is bool &&
+                         incoming().keys().hasOnly(['senderId', 'senderName', 'text', 'urgent', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt);
+        allow update, delete: if false;
+      }
+    }
+
+    // --- 34. Emergency Panic Alerts ---
+    match /panic_alerts/{alertId} {
+      allow get: if isSignedIn() && isValidId(alertId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(alertId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().authorName is string && incoming().authorName.size() <= 80 &&
+                       incoming().sector is string && incoming().sector.size() <= 60 &&
+                       incoming().note is string && incoming().note.size() <= 250 &&
+                       incoming().lat is number && incoming().lat >= 9.95 && incoming().lat <= 10.90 &&
+                       incoming().lng is number && incoming().lng >= -64.70 && incoming().lng <= -61.70 &&
+                       incoming().active == true &&
+                       incoming().visibility == 'PUBLIC' &&
+                       incoming().keys().hasOnly(['authorUid', 'authorName', 'sector', 'note', 'lat', 'lng', 'active', 'visibility', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update: if isSignedIn() &&
+                       isValidId(alertId) &&
+                       (existing().authorUid == request.auth.uid || isModerator()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['active']) &&
+                       incoming().active is bool;
+      allow delete: if isSignedIn() && isValidId(alertId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 35. Pet Adoptions ---
+    match /pet_adoptions/{petId} {
+      allow get: if isSignedIn() && isValidId(petId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(petId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().petName is string && incoming().petName.size() >= 1 && incoming().petName.size() <= 60 &&
+                       incoming().species in ['PERRO', 'GATO', 'OTRO'] &&
+                       incoming().status == 'DISPONIBLE' &&
+                       incoming().visibility == 'PUBLIC' &&
+                       (!('photoDataUrl' in incoming()) || (incoming().photoDataUrl is string && incoming().photoDataUrl.size() <= 250000)) &&
+                       incoming().keys().hasOnly(['authorUid', 'authorName', 'petName', 'species', 'ageLabel', 'sector', 'vaccinesInfo', 'shelterName', 'whatsapp', 'description', 'photoDataUrl', 'status', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if isSignedIn() &&
+                       isValidId(petId) &&
+                       (existing().authorUid == request.auth.uid || isModerator()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                       incoming().status in ['DISPONIBLE', 'ADOPTADO'] &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow delete: if isSignedIn() && isValidId(petId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 36. Blood Bank Urgent Requests ---
+    match /blood_requests/{reqId} {
+      allow get: if isSignedIn() && isValidId(reqId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(reqId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().bloodType in ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] &&
+                       incoming().unitsNeeded is int && incoming().unitsNeeded >= 1 && incoming().unitsNeeded <= 20 &&
+                       incoming().urgency in ['CRITICA', 'URGENTE', 'NORMAL'] &&
+                       incoming().status == 'ACTIVO' &&
+                       incoming().visibility == 'PUBLIC' &&
+                       incoming().keys().hasOnly(['authorUid', 'authorName', 'bloodType', 'patientName', 'hospital', 'unitsNeeded', 'urgency', 'whatsapp', 'note', 'status', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if isSignedIn() &&
+                       isValidId(reqId) &&
+                       (existing().authorUid == request.auth.uid || isModerator()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                       incoming().status in ['ACTIVO', 'CUBIERTO'] &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow delete: if isSignedIn() && isValidId(reqId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 37. Urban Trash Truck Reports ---
+    match /trash_reports/{repId} {
+      allow get: if isSignedIn() && isValidId(repId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(repId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().status in ['PASANDO_AHORA', 'PASO_HOY', 'RETRASADO'] &&
+                       incoming().visibility == 'PUBLIC' &&
+                       incoming().keys().hasOnly(['authorUid', 'authorName', 'sector', 'dayLabel', 'status', 'note', 'visibility', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(repId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 38. Neighborhood Gratitude Wall ---
+    match /gratitude_wall/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(entryId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().category in ['TRASLADO', 'MEDICINA', 'HERRAMIENTA', 'AYUDA'] &&
+                       incoming().visibility == 'PUBLIC' &&
+                       incoming().keys().hasOnly(['authorUid', 'authorName', 'recipientName', 'sector', 'category', 'message', 'visibility', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(entryId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 39. Shared Shopping Lists ---
+    match /shopping_lists/{listId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() &&
+                       isValidId(listId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().items is list && incoming().items.size() <= 40 &&
+                       incoming().checkedItems is list && incoming().checkedItems.size() <= 40 &&
+                       incoming().keys().hasOnly(['ownerUid', 'ownerName', 'title', 'items', 'checkedItems', 'shareCode', 'memberUids', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if isSignedIn() &&
+                       isValidId(listId) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['items', 'checkedItems', 'updatedAt']) &&
+                           incoming().items is list && incoming().items.size() <= 40 &&
+                           incoming().checkedItems is list && incoming().checkedItems.size() <= 40
+                         ) ||
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           request.auth.uid in incoming().memberUids
+                         )
+                       );
+      allow delete: if isSignedIn() && isValidId(listId) && (existing().ownerUid == request.auth.uid || isModerator());
+    }
+
+    // --- 40. Service Bookings ---
+    match /service_bookings/{bookingId} {
+      allow get, list: if isSignedIn() && (existing().clientUid == request.auth.uid || existing().providerUid == request.auth.uid || isModerator());
+      allow create: if isSignedIn() &&
+                       isValidId(bookingId) &&
+                       incoming().clientUid == request.auth.uid &&
+                       incoming().status == 'PENDIENTE' &&
+                       incoming().keys().hasOnly(['businessId', 'businessName', 'providerUid', 'clientUid', 'clientName', 'serviceName', 'dateSlot', 'status', 'note', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if isSignedIn() &&
+                       isValidId(bookingId) &&
+                       (existing().clientUid == request.auth.uid || existing().providerUid == request.auth.uid || isModerator()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                       incoming().status in ['PENDIENTE', 'CONFIRMADA', 'COMPLETADA', 'CANCELADA'] &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow delete: if isSignedIn() && isValidId(bookingId) && (existing().clientUid == request.auth.uid || isModerator());
+    }
+
+    // --- 41. Trade Repair Requests & Technician Quotes ---
+    match /trade_requests/{reqId} {
+      allow get: if isSignedIn() && isValidId(reqId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(reqId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().status == 'ABIERTA' &&
+                       incoming().visibility == 'PUBLIC' &&
+                       incoming().keys().hasOnly(['authorUid', 'authorName', 'category', 'title', 'sector', 'description', 'status', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if isSignedIn() && isValidId(reqId) && (existing().authorUid == request.auth.uid || isModerator()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                       incoming().status in ['ABIERTA', 'ASIGNADA', 'CERRADA'] &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow delete: if isSignedIn() && isValidId(reqId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    match /trade_quotes/{quoteId} {
+      allow get: if isSignedIn() && isValidId(quoteId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(quoteId) &&
+                       incoming().technicianUid == request.auth.uid &&
+                       incoming().estimatedUsd is number && incoming().estimatedUsd >= 0 && incoming().estimatedUsd <= 50000 &&
+                       incoming().visibility == 'PUBLIC' &&
+                       incoming().keys().hasOnly(['requestId', 'requestAuthorUid', 'technicianUid', 'technicianName', 'estimatedUsd', 'note', 'whatsapp', 'visibility', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(quoteId) && (existing().technicianUid == request.auth.uid || isModerator());
+    }
+
+    // --- 42. Mochima & San Luis Tour Bookings ---
+    match /tour_bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(bookingId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().bookingType in ['PASEO_LANCHA', 'TOLDO_PLAYA'] &&
+                       incoming().peopleCount is int && incoming().peopleCount >= 1 && incoming().peopleCount <= 30 &&
+                       incoming().status == 'SOLICITADA' &&
+                       incoming().visibility == 'PUBLIC' &&
+                       incoming().keys().hasOnly(['authorUid', 'authorName', 'targetName', 'bookingType', 'dateText', 'peopleCount', 'whatsapp', 'note', 'status', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if isSignedIn() && isValidId(bookingId) && (existing().authorUid == request.auth.uid || isModerator()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                       incoming().status in ['SOLICITADA', 'CONFIRMADA', 'CANCELADA'] &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow delete: if isSignedIn() && isValidId(bookingId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 43. Official Verification Requests ---
+    match /verification_requests/{reqId} {
+      allow get, list: if isSignedIn() && (existing().applicantUid == request.auth.uid || isModerator());
+      allow create: if isSignedIn() &&
+                       isValidId(reqId) &&
+                       incoming().applicantUid == request.auth.uid &&
+                       incoming().accountType in ['COMERCIO', 'EMPLEADOR'] &&
+                       incoming().status == 'PENDING' &&
+                       incoming().reviewNote == '' &&
+                       incoming().keys().hasOnly(['applicantUid', 'applicantName', 'applicantEmail', 'accountType', 'businessId', 'businessName', 'documentRef', 'whatsapp', 'status', 'reviewNote', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if isModerator() &&
+                       isValidId(reqId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewNote', 'updatedAt']) &&
+                       incoming().status in ['APPROVED', 'REJECTED'] &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow delete: if isModerator();
+    }
+
+    // --- 44. Friend Requests ---
+    match /friend_requests/{reqId} {
+      allow get: if isSignedIn() && isValidId(reqId) && (resource == null || existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow list: if isSignedIn() && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow create: if isSignedIn() &&
+                       isValidId(reqId) &&
+                       incoming().fromUid == request.auth.uid &&
+                       incoming().toUid is string && isValidId(incoming().toUid) &&
+                       incoming().toUid != request.auth.uid &&
+                       reqId == incoming().fromUid + '_' + incoming().toUid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().fromName is string && incoming().fromName.size() >= 1 && incoming().fromName.size() <= 80 &&
+                       incoming().toName is string && incoming().toName.size() <= 80 &&
+                       incoming().keys().hasOnly(['fromUid', 'fromName', 'fromPhotoDataUrl', 'toUid', 'toName', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if isSignedIn() &&
+                       isValidId(reqId) &&
+                       (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                       incoming().status in ['ACCEPTED', 'REJECTED', 'PENDING'] &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow delete: if isSignedIn() && isValidId(reqId) && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid || isModerator());
+    }
+
+    // --- 45. Friendships (canonical sorted pair ID) ---
+    match /friendships/{pairId} {
+      allow get: if isSignedIn() && isValidId(pairId) && (resource == null || request.auth.uid in existing().users);
+      allow list: if isSignedIn() && request.auth.uid in existing().users;
+      allow create: if isSignedIn() &&
+                       isValidId(pairId) &&
+                       incoming().users is list && incoming().users.size() == 2 &&
+                       request.auth.uid in incoming().users &&
+                       incoming().keys().hasOnly(['users', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(pairId) && (request.auth.uid in existing().users || isModerator());
+    }
+
+    // --- 46. Profile Wall Posts (Facebook-style wall + Friends Feed) ---
+    match /profile_posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() &&
+                       isValidId(postId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().authorName is string && incoming().authorName.size() >= 1 && incoming().authorName.size() <= 80 &&
+                       incoming().text is string && incoming().text.size() <= 1500 &&
+                       (incoming().text.size() >= 1 || ('photoDataUrl' in incoming() && incoming().photoDataUrl.size() > 0)) &&
+                       (!('photoDataUrl' in incoming()) || (incoming().photoDataUrl is string && incoming().photoDataUrl.size() <= 250000)) &&
+                       (!('authorPhotoDataUrl' in incoming()) || (incoming().authorPhotoDataUrl is string && incoming().authorPhotoDataUrl.size() <= 250000)) &&
+                       incoming().sector is string && incoming().sector.size() <= 60 &&
+                       incoming().audience in ['FRIENDS', 'PUBLIC'] &&
+                       incoming().visibility == 'PUBLIC' &&
+                       incoming().keys().hasOnly(['authorUid', 'authorName', 'authorPhotoDataUrl', 'text', 'photoDataUrl', 'sector', 'audience', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if isSignedIn() && isValidId(postId) && existing().authorUid == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['text', 'audience', 'updatedAt']) &&
+                       incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 1500 &&
+                       incoming().audience in ['FRIENDS', 'PUBLIC'] &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow delete: if isSignedIn() && isValidId(postId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 47. Profile Post Likes ---
+    match /profile_post_likes/{likeId} {
+      allow get: if isSignedIn() && isValidId(likeId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() && isValidId(likeId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       likeId == incoming().postId + '_' + request.auth.uid &&
+                       incoming().visibility == 'PUBLIC' &&
+                       incoming().keys().hasOnly(['postId', 'authorUid', 'visibility', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(likeId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 48. Profile Post Comments ---
+    match /profile_post_comments/{commentId} {
+      allow get: if isSignedIn() && isValidId(commentId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() && isValidId(commentId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().authorName is string && incoming().authorName.size() >= 1 && incoming().authorName.size() <= 80 &&
+                       incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 500 &&
+                       incoming().visibility == 'PUBLIC' &&
+                       incoming().keys().hasOnly(['postId', 'authorUid', 'authorName', 'text', 'visibility', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(commentId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+
+    // --- 49. Reels (direct chunked upload up to 10 MB + legacy HTTPS URL) ---
+    match /reels/{reelId} {
+      allow get: if isSignedIn() && isValidId(reelId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() && isValidId(reelId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().authorName is string && incoming().authorName.size() >= 1 && incoming().authorName.size() <= 80 &&
+                       incoming().caption is string && incoming().caption.size() <= 300 &&
+                       incoming().sector is string && incoming().sector.size() <= 60 &&
+                       incoming().fileSizeBytes is int && incoming().fileSizeBytes >= 0 && incoming().fileSizeBytes <= 10485760 &&
+                       incoming().durationSec is int && incoming().durationSec >= 0 && incoming().durationSec <= 180 &&
+                       (!('thumbnailDataUrl' in incoming()) || (incoming().thumbnailDataUrl is string && incoming().thumbnailDataUrl.size() <= 200000)) &&
+                       incoming().visibility == 'PUBLIC' &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       (
+                         (
+                           (!('uploadType' in incoming()) || incoming().uploadType == 'HTTPS') &&
+                           incoming().videoUrl is string && incoming().videoUrl.size() >= 8 && incoming().videoUrl.size() <= 500 &&
+                           incoming().videoUrl.matches('^https://.*') &&
+                           incoming().keys().hasOnly(['authorUid', 'authorName', 'authorPhotoDataUrl', 'caption', 'sector', 'videoUrl', 'uploadType', 'fileSizeBytes', 'durationSec', 'thumbnailDataUrl', 'ready', 'visibility', 'createdAt'])
+                         ) || (
+                           incoming().uploadType == 'CHUNKS' &&
+                           incoming().chunkCount is int && incoming().chunkCount >= 1 && incoming().chunkCount <= 55 &&
+                           incoming().mimeType is string && incoming().mimeType.size() <= 40 &&
+                           incoming().ready == false &&
+                           incoming().keys().hasOnly(['authorUid', 'authorName', 'authorPhotoDataUrl', 'caption', 'sector', 'uploadType', 'chunkCount', 'mimeType', 'fileSizeBytes', 'durationSec', 'thumbnailDataUrl', 'ready', 'visibility', 'createdAt'])
+                         )
+                       );
+      allow update: if isSignedIn() && isValidId(reelId) &&
+                       existing().authorUid == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['ready']) &&
+                       incoming().ready == true;
+      allow delete: if isSignedIn() && isValidId(reelId) && (existing().authorUid == request.auth.uid || isModerator());
+
+      match /chunks/{chunkId} {
+        allow get, list: if isSignedIn() && isValidId(reelId);
+        allow create: if isSignedIn() && isValidId(reelId) && isValidId(chunkId) &&
+                         incoming().authorUid == request.auth.uid &&
+                         get(/databases/$(database)/documents/reels/$(reelId)).data.authorUid == request.auth.uid &&
+                         incoming().index is int && incoming().index >= 0 && incoming().index < 55 &&
+                         incoming().data is string && incoming().data.size() >= 1 && incoming().data.size() <= 300000 &&
+                         incoming().keys().hasOnly(['authorUid', 'index', 'data']);
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(reelId) && (existing().authorUid == request.auth.uid || isModerator());
+      }
+    }
+
+    // --- 50. Reel Likes ---
+    match /reel_likes/{likeId} {
+      allow get: if isSignedIn() && isValidId(likeId) && (resource == null || existing().visibility == 'PUBLIC');
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isSignedIn() && isValidId(likeId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       likeId == incoming().reelId + '_' + request.auth.uid &&
+                       incoming().visibility == 'PUBLIC' &&
+                       incoming().keys().hasOnly(['reelId', 'authorUid', 'visibility', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(likeId) && (existing().authorUid == request.auth.uid || isModerator());
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Primogénita",
+  "description": "Super-app local de Cumaná (estado Sucre, Venezuela): mapa interactivo offline, directorio comercial, noticias, empleos, comunidad y servicios de emergencia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

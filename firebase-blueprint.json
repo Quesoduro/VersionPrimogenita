@@ -1,0 +1,670 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile, quick CV, and personal settings in Primogénita.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "trade": { "type": "string" },
+        "phone": { "type": "string" },
+        "bio": { "type": "string" },
+        "exchangeRate": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "Business": {
+      "title": "Business",
+      "description": "User-created or enriched Cumaná business with products, schedule, payment methods, and map coordinates.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string", "enum": ["FARMACIA", "COMIDA", "REPUESTOS", "SERVICIOS", "BANCO", "TURISMO", "PLAYA", "TIENDA"] },
+        "sector": { "type": "string" },
+        "address": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "hoursSummary": { "type": "string" },
+        "weeklyHours": { "type": "string" },
+        "openNow": { "type": "boolean" },
+        "onDuty": { "type": "boolean" },
+        "whatsapp": { "type": "string" },
+        "phone": { "type": "string" },
+        "paymentMethods": { "type": "string" },
+        "pagoMovilData": { "type": "string" },
+        "catalogPreview": { "type": "string" },
+        "description": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "category", "sector", "address", "lat", "lng", "hoursSummary", "weeklyHours", "openNow", "onDuty", "whatsapp", "phone", "paymentMethods", "description", "visibility", "createdAt", "updatedAt"]
+    },
+    "SectorSchedule": {
+      "title": "SectorSchedule",
+      "description": "Community-reported water, power, and gas schedule status by Cumaná sector.",
+      "type": "object",
+      "properties": {
+        "sectorName": { "type": "string" },
+        "waterStatus": { "type": "string", "enum": ["ACTIVO", "PARCIAL", "CORTE", "SIN_REPORTE"] },
+        "waterNote": { "type": "string" },
+        "powerStatus": { "type": "string", "enum": ["ACTIVO", "PARCIAL", "CORTE", "SIN_REPORTE"] },
+        "powerNote": { "type": "string" },
+        "gasNote": { "type": "string" },
+        "reporterId": { "type": "string" },
+        "reporterName": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sectorName", "waterStatus", "waterNote", "powerStatus", "powerNote", "gasNote", "reporterId", "reporterName", "visibility", "createdAt", "updatedAt"]
+    },
+    "UserFavorite": {
+      "title": "UserFavorite",
+      "description": "Saved business, job, or event favorite scoped to the owning user.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string" },
+        "itemType": { "type": "string", "enum": ["BUSINESS", "JOB", "EVENT", "MARKET_LISTING"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemId", "itemType", "createdAt"]
+    },
+    "UserLikedPost": {
+      "title": "UserLikedPost",
+      "description": "Per-user marker for liked community posts.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "createdAt"]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "1-click local job application record owned by the applicant.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string" },
+        "jobTitle": { "type": "string" },
+        "companyName": { "type": "string" },
+        "applicantName": { "type": "string" },
+        "applicantPhone": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "jobTitle", "companyName", "applicantName", "applicantPhone", "summary", "createdAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Public Cumaná community post, question, fault report, or event.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "postType": { "type": "string", "enum": ["RECOMENDACION", "PREGUNTA", "FOTO", "REPORTE", "EVENTO"] },
+        "sector": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "eventDate": { "type": "string" },
+        "photoDataUrl": { "type": "string" },
+        "authorPhotoDataUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "postType", "sector", "title", "body", "visibility", "createdAt", "updatedAt"]
+    },
+    "BusinessReview": {
+      "title": "BusinessReview",
+      "description": "Authenticated user review for a Cumaná business.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "businessId": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "businessId", "rating", "comment", "visibility", "createdAt", "updatedAt"]
+    },
+    "ClassifiedAd": {
+      "title": "ClassifiedAd",
+      "description": "Local Cumaná buy/sell listing or technician service ad.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "category": { "type": "string", "enum": ["VENTA", "TECNICO"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "priceRef": { "type": "string" },
+        "sector": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "category", "title", "description", "priceRef", "sector", "whatsapp", "visibility", "createdAt", "updatedAt"]
+    },
+    "NewsReaction": {
+      "title": "NewsReaction",
+      "description": "Per-user public like reaction on a news article, keyed by newsId_userId.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "newsId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "newsId", "visibility", "createdAt"]
+    },
+    "NewsComment": {
+      "title": "NewsComment",
+      "description": "Authenticated user comment on a Cumaná news article.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "newsId": { "type": "string" },
+        "comment": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "newsId", "comment", "visibility", "createdAt", "updatedAt"]
+    },
+    "CommunityReaction": {
+      "title": "CommunityReaction",
+      "description": "Per-user public useful/like reaction on a community post, keyed by postId_userId.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "postId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "postId", "visibility", "createdAt"]
+    },
+    "PriceReport": {
+      "title": "PriceReport",
+      "description": "Community reference price log for groceries, pharmacies, fuel, and services in Cumaná.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "category": { "type": "string", "enum": ["ABASTOS", "FARMACIA", "GASOLINA", "GENERAL"] },
+        "productName": { "type": "string" },
+        "storeName": { "type": "string" },
+        "sector": { "type": "string" },
+        "priceUsd": { "type": "number" },
+        "priceBs": { "type": "number" },
+        "note": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "category", "productName", "storeName", "sector", "priceUsd", "priceBs", "note", "visibility", "createdAt", "updatedAt"]
+    },
+    "TransitReport": {
+      "title": "TransitReport",
+      "description": "Live community report on busetas, mototaxis, and Mochima ferry/peñero queues, detours, and fares.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "routeName": { "type": "string" },
+        "routeType": { "type": "string", "enum": ["BUSETA", "MOTOTAXI", "FERRY", "PENERO"] },
+        "reportType": { "type": "string", "enum": ["SIN_COLA", "COLA", "DESVIO", "TARIFA", "DISPONIBLE"] },
+        "fareBs": { "type": "number" },
+        "note": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "routeName", "routeType", "reportType", "fareBs", "note", "visibility", "createdAt", "updatedAt"]
+    },
+    "StationReport": {
+      "title": "StationReport",
+      "description": "Live status board for Cumaná gas stations and on-duty pharmacies.",
+      "type": "object",
+      "properties": {
+        "stationName": { "type": "string" },
+        "stationType": { "type": "string", "enum": ["GASOLINA", "FARMACIA"] },
+        "sector": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "status": { "type": "string", "enum": ["SIN_COLA", "COLA_CORTA", "COLA_LARGA", "SIN_COMBUSTIBLE", "ABIERTA", "CERRADA"] },
+        "note": { "type": "string" },
+        "reporterId": { "type": "string" },
+        "reporterName": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["stationName", "stationType", "sector", "lat", "lng", "status", "note", "reporterId", "reporterName", "visibility", "createdAt", "updatedAt"]
+    },
+    "CulturalEvent": {
+      "title": "CulturalEvent",
+      "description": "Community-published cultural, sports, fair, music, and religious events in Cumaná.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "category": { "type": "string", "enum": ["CULTURA", "DEPORTE", "FERIA", "MUSICA", "RELIGIOSO"] },
+        "title": { "type": "string" },
+        "venue": { "type": "string" },
+        "sector": { "type": "string" },
+        "eventDateText": { "type": "string" },
+        "eventMillis": { "type": "integer" },
+        "description": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "category", "title", "venue", "sector", "eventDateText", "eventMillis", "description", "visibility", "createdAt", "updatedAt"]
+    },
+    "BusinessPromotion": {
+      "title": "BusinessPromotion",
+      "description": "Daily business promotion or menu photo card synced in Firestore.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "priceRef": { "type": "string" },
+        "photoDataUrl": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessId", "ownerId", "ownerName", "title", "description", "priceRef", "visibility", "createdAt", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Private 1-to-1 conversation between two users regarding a classified ad or business.",
+      "type": "object",
+      "properties": {
+        "participants": { "type": "array", "items": { "type": "string" } },
+        "ownerName": { "type": "string" },
+        "peerName": { "type": "string" },
+        "contextType": { "type": "string", "enum": ["CLASSIFIED", "BUSINESS", "MARKET", "DIRECT", "JOB_OFFER"] },
+        "contextId": { "type": "string" },
+        "contextTitle": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "lastSenderId": { "type": "string" },
+        "offerAmount": { "type": "string" },
+        "lastReadBy": { "type": "object" },
+        "typingBy": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participants", "ownerName", "peerName", "contextType", "contextId", "contextTitle", "lastMessage", "lastSenderId", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Single immutable message inside a private 1-to-1 chat thread, with optional photo or short audio note.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "offerAmount": { "type": "string" },
+        "photoDataUrl": { "type": "string" },
+        "audioDataUrl": { "type": "string" },
+        "audioDurationSec": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "text", "createdAt"]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "Content report submitted by a user and resolved by an authorized moderator.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "reporterName": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["COMMUNITY_POST", "COMMUNITY_COMMENT", "GLOBAL_CHAT", "NEWS_COMMENT", "BUSINESS", "CLASSIFIED", "MARKET_LISTING", "PRICE_REPORT", "STATION_REPORT", "JOB_OFFER"] },
+        "targetId": { "type": "string" },
+        "targetLabel": { "type": "string" },
+        "reason": { "type": "string", "enum": ["INFO_FALSA", "SPAM", "OFENSIVO", "CERRADO_DUPLICADO"] },
+        "details": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED", "DISMISSED"] },
+        "resolutionNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "reporterName", "targetType", "targetId", "targetLabel", "reason", "details", "status", "resolutionNote", "createdAt", "updatedAt"]
+    },
+    "TourProgress": {
+      "title": "TourProgress",
+      "description": "Per-user visited status for Mochima beaches and historic tour stops.",
+      "type": "object",
+      "properties": {
+        "spotId": { "type": "string" },
+        "visited": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spotId", "visited", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Publicly visible user profile card (no private email/phone) for community interactions.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoDataUrl": { "type": "string" },
+        "occupation": { "type": "string" },
+        "bio": { "type": "string" },
+        "badge": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "occupation", "bio", "badge", "visibility", "updatedAt"]
+    },
+    "MarketListing": {
+      "title": "MarketListing",
+      "description": "Product or service listing in the Cumaná Mercado tab.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorPhotoDataUrl": { "type": "string" },
+        "type": { "type": "string", "enum": ["PRODUCT", "SERVICE"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "priceUsd": { "type": "number" },
+        "zone": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "photoDataUrl": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "SOLD"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorName", "type", "title", "description", "priceUsd", "zone", "status", "visibility", "createdAt", "updatedAt"]
+    },
+    "CommunityComment": {
+      "title": "CommunityComment",
+      "description": "Real-time comment on a community post, supporting replies.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorPhotoDataUrl": { "type": "string" },
+        "replyToCommentId": { "type": "string" },
+        "replyToAuthor": { "type": "string" },
+        "replyToAuthorUid": { "type": "string" },
+        "replyToText": { "type": "string" },
+        "text": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "authorUid", "authorName", "text", "visibility", "createdAt"]
+    },
+    "CommentReaction": {
+      "title": "CommentReaction",
+      "description": "Per-user public like reaction on a community comment, keyed by commentId_userId.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "commentId": { "type": "string" },
+        "postId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "commentId", "postId", "visibility", "createdAt"]
+    },
+    "GlobalChatMessage": {
+      "title": "GlobalChatMessage",
+      "description": "Real-time message in the Cumaná Global Chat room with replies, mentions, reactions, quick photo, and moderator pin.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorPhotoDataUrl": { "type": "string" },
+        "authorBadge": { "type": "string" },
+        "replyToId": { "type": "string" },
+        "replyToAuthor": { "type": "string" },
+        "replyToText": { "type": "string" },
+        "mentions": { "type": "array", "items": { "type": "string" } },
+        "photoDataUrl": { "type": "string" },
+        "reactions": { "type": "object" },
+        "pinned": { "type": "boolean" },
+        "text": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorName", "text", "visibility", "createdAt"]
+    },
+    "MarketRating": {
+      "title": "MarketRating",
+      "description": "Buyer/seller rating strictly gated by an existing MARKET chat thread.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string" },
+        "listingId": { "type": "string" },
+        "raterUid": { "type": "string" },
+        "targetUid": { "type": "string" },
+        "raterName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["chatId", "listingId", "raterUid", "targetUid", "raterName", "rating", "comment", "visibility", "createdAt"]
+    },
+    "ServiceHistory": {
+      "title": "ServiceHistory",
+      "description": "Daily service outage snapshots for 7-day sector charts and heatmap.",
+      "type": "object",
+      "properties": {
+        "sectorId": { "type": "string" },
+        "sectorName": { "type": "string" },
+        "serviceType": { "type": "string", "enum": ["AGUA", "LUZ", "GAS"] },
+        "status": { "type": "string", "enum": ["ACTIVO", "PARCIAL", "CORTE", "SIN_REPORTE"] },
+        "dayKey": { "type": "string" },
+        "note": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sectorId", "sectorName", "serviceType", "status", "dayKey", "authorUid", "authorName", "visibility", "createdAt"]
+    },
+    "BoatReport": {
+      "title": "BoatReport",
+      "description": "Live community report for Mochima peñeros and ferries.",
+      "type": "object",
+      "properties": {
+        "routeName": { "type": "string" },
+        "boatOrOperator": { "type": "string" },
+        "departureText": { "type": "string" },
+        "status": { "type": "string", "enum": ["SALIENDO", "EN_ESPERA", "COMPLETO", "SUSPENDIDO"] },
+        "fareRef": { "type": "string" },
+        "note": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["routeName", "boatOrOperator", "departureText", "status", "authorUid", "authorName", "visibility", "createdAt"]
+    },
+    "TechnicianAvailability": {
+      "title": "TechnicianAvailability",
+      "description": "Live availability status for local technicians (electricistas, mecánicos, plomeros, grúas).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "tradeCategory": { "type": "string", "enum": ["ELECTRICISTA", "MECANICO", "PLOMERO", "GRUA", "REFRIGERACION", "TECNICO"] },
+        "zone": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "note": { "type": "string" },
+        "photoDataUrl": { "type": "string" },
+        "availableNow": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "tradeCategory", "zone", "whatsapp", "availableNow", "visibility", "updatedAt"]
+    },
+    "LostAndFound": {
+      "title": "LostAndFound",
+      "description": "Community wall for lost pets, missing items, urgent medicines, and donations in Cumaná.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorPhotoDataUrl": { "type": "string" },
+        "category": { "type": "string", "enum": ["MASCOTA", "OBJETO", "DONACION", "MEDICINA"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "zone": { "type": "string" },
+        "contactWa": { "type": "string" },
+        "photoDataUrl": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVO", "RESUELTO"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorName", "category", "title", "description", "zone", "status", "visibility", "createdAt", "updatedAt"]
+    },
+    "TrafficAlert": {
+      "title": "TrafficAlert",
+      "description": "Live rain, high tide, flooding, accident, and road closure reports mapped in Cumaná.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "alertType": { "type": "string", "enum": ["LLUVIA", "MAREA_ALTA", "TRAFICO", "CHOQUE", "CIERRE_VIA"] },
+        "severity": { "type": "string", "enum": ["LEVE", "MODERADA", "ALTA"] },
+        "sector": { "type": "string" },
+        "description": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorName", "alertType", "severity", "sector", "description", "lat", "lng", "visibility", "createdAt"]
+    },
+    "CommunityPoll": {
+      "title": "CommunityPoll",
+      "description": "Neighborhood poll inside Community for organizing local initiatives.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "question": { "type": "string" },
+        "sector": { "type": "string" },
+        "options": { "type": "array", "items": { "type": "string" } },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorName", "question", "sector", "options", "visibility", "createdAt"]
+    },
+    "PollVote": {
+      "title": "PollVote",
+      "description": "Deterministic per-user vote keyed by pollId_userId.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "pollId": { "type": "string" },
+        "optionIndex": { "type": "integer" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "pollId", "optionIndex", "visibility", "updatedAt"]
+    },
+    "JobOffer": {
+      "title": "JobOffer",
+      "description": "Employer-created job vacancy in Estado Sucre, Venezuela.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorPhotoDataUrl": { "type": "string" },
+        "title": { "type": "string" },
+        "company": { "type": "string" },
+        "sector": { "type": "string", "enum": ["Comercio", "Salud", "Tecnología", "Oficios", "Turismo", "Educación", "Logística", "Gastronomía", "Otro"] },
+        "municipality": { "type": "string" },
+        "modality": { "type": "string", "enum": ["Presencial", "Medio tiempo", "Por turnos", "Remoto", "Por proyecto"] },
+        "salaryRef": { "type": "string" },
+        "description": { "type": "string" },
+        "requirements": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVA", "CERRADA"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorName", "title", "company", "sector", "municipality", "modality", "salaryRef", "description", "requirements", "status", "visibility", "createdAt", "updatedAt"]
+    },
+    "AppRelease": {
+      "title": "AppRelease",
+      "description": "Latest published version metadata for automatic and manual update prompts.",
+      "type": "object",
+      "properties": {
+        "latestVersionName": { "type": "string" },
+        "latestVersionCode": { "type": "integer" },
+        "minSupportedVersionCode": { "type": "integer" },
+        "downloadUrl": { "type": "string" },
+        "releaseNotes": { "type": "string" },
+        "mandatory": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["latestVersionName", "latestVersionCode", "minSupportedVersionCode", "downloadUrl", "releaseNotes", "mandatory", "visibility", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Private user profiles, alert preferences, reminders, and quick CV data." },
+    "/users/{userId}/favorites/{itemId}": { "schema": { "$ref": "#/entities/UserFavorite" }, "description": "Per-user saved favorites." },
+    "/users/{userId}/liked_posts/{postId}": { "schema": { "$ref": "#/entities/UserLikedPost" }, "description": "Per-user liked posts." },
+    "/users/{userId}/applications/{jobId}": { "schema": { "$ref": "#/entities/JobApplication" }, "description": "Per-user job applications." },
+    "/users/{userId}/tour_progress/{spotId}": { "schema": { "$ref": "#/entities/TourProgress" }, "description": "Per-user Mochima and historic tour visited checklist." },
+    "/public_profiles/{userId}": { "schema": { "$ref": "#/entities/PublicProfile" }, "description": "Public user cards for avatars, occupation, bio, and badges." },
+    "/businesses/{businessId}": { "schema": { "$ref": "#/entities/Business" }, "description": "User-registered and editable Cumaná businesses." },
+    "/sector_schedules/{sectorId}": { "schema": { "$ref": "#/entities/SectorSchedule" }, "description": "Sector utility schedules and community reports (water, power, gas)." },
+    "/community_posts/{postId}": { "schema": { "$ref": "#/entities/CommunityPost" }, "description": "Shared Cumaná community feed posts with optional synced image." },
+    "/community_comments/{commentId}": { "schema": { "$ref": "#/entities/CommunityComment" }, "description": "Real-time comments and replies for community posts." },
+    "/comment_reactions/{reactionId}": { "schema": { "$ref": "#/entities/CommentReaction" }, "description": "Real-time likes on community comments scoped by deterministic commentId_userId." },
+    "/global_chat/{messageId}": { "schema": { "$ref": "#/entities/GlobalChatMessage" }, "description": "Real-time global chat room inside Community." },
+    "/market_listings/{listingId}": { "schema": { "$ref": "#/entities/MarketListing" }, "description": "Mercado products and services with optional photo and WhatsApp contact." },
+    "/business_reviews/{reviewId}": { "schema": { "$ref": "#/entities/BusinessReview" }, "description": "Shared Cumaná business reviews." },
+    "/classifieds/{adId}": { "schema": { "$ref": "#/entities/ClassifiedAd" }, "description": "Shared local classifieds and technicians." },
+    "/news_reactions/{reactionId}": { "schema": { "$ref": "#/entities/NewsReaction" }, "description": "Real-time news article likes scoped by deterministic newsId_userId." },
+    "/news_comments/{commentId}": { "schema": { "$ref": "#/entities/NewsComment" }, "description": "Real-time authenticated news article comments." },
+    "/community_reactions/{reactionId}": { "schema": { "$ref": "#/entities/CommunityReaction" }, "description": "Real-time community post useful/like reactions scoped by deterministic postId_userId." },
+    "/price_reports/{reportId}": { "schema": { "$ref": "#/entities/PriceReport" }, "description": "Community reference price comparison board." },
+    "/transit_reports/{reportId}": { "schema": { "$ref": "#/entities/TransitReport" }, "description": "Real-time buseta, mototaxi, ferry, and peñero reports." },
+    "/station_reports/{stationId}": { "schema": { "$ref": "#/entities/StationReport" }, "description": "Real-time gas station and on-duty pharmacy status board." },
+    "/cultural_events/{eventId}": { "schema": { "$ref": "#/entities/CulturalEvent" }, "description": "Cultural and sports event agenda for Cumaná." },
+    "/business_promotions/{promoId}": { "schema": { "$ref": "#/entities/BusinessPromotion" }, "description": "Business daily promos and menu photos." },
+    "/chats/{chatId}": { "schema": { "$ref": "#/entities/ChatThread" }, "description": "Private 1-to-1 chat threads scoped to participants." },
+    "/chats/{chatId}/messages/{messageId}": { "schema": { "$ref": "#/entities/ChatMessage" }, "description": "Messages inside private chat threads." },
+    "/moderation_reports/{reportId}": { "schema": { "$ref": "#/entities/ModerationReport" }, "description": "Flagged content reports accessible to reporter and moderator." },
+    "/market_ratings/{ratingId}": { "schema": { "$ref": "#/entities/MarketRating" }, "description": "Mercado buyer/seller ratings gated by existing MARKET chat thread." },
+    "/service_history/{historyId}": { "schema": { "$ref": "#/entities/ServiceHistory" }, "description": "Daily service outage snapshots for 7-day sector heatmap charts." },
+    "/boat_reports/{reportId}": { "schema": { "$ref": "#/entities/BoatReport" }, "description": "Live community reports on Mochima peñeros and ferries." },
+    "/technician_availability/{userId}": { "schema": { "$ref": "#/entities/TechnicianAvailability" }, "description": "Live 'Disponible ahora' status for local technicians." },
+    "/lost_and_found/{itemId}": { "schema": { "$ref": "#/entities/LostAndFound" }, "description": "Lost pets, items, urgent medicines, and donations wall." },
+    "/traffic_alerts/{alertId}": { "schema": { "$ref": "#/entities/TrafficAlert" }, "description": "Live rain, high tide, traffic, and road closure map alerts." },
+    "/community_polls/{pollId}": { "schema": { "$ref": "#/entities/CommunityPoll" }, "description": "Neighborhood community polls." },
+    "/poll_votes/{voteId}": { "schema": { "$ref": "#/entities/PollVote" }, "description": "Per-user poll votes keyed by pollId_userId." },
+    "/job_offers/{offerId}": { "schema": { "$ref": "#/entities/JobOffer" }, "description": "Employer-created job vacancies across Estado Sucre." },
+    "/app_releases/{releaseId}": { "schema": { "$ref": "#/entities/AppRelease" }, "description": "Public latest app release metadata for automatic and manual update prompts; writable only by moderator." }
+  }
+}
